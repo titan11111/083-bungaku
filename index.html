@@ -2,7 +2,10 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>魂の旅人 - 文学を歩く世界</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -45,9 +48,26 @@
                 <button id="message-ok" class="small-btn">わかった</button>
             </div>
 
+            <!-- 仮想コントローラ -->
+            <div id="virtual-controller" class="virtual-controller">
+                <div class="joystick-container">
+                    <div class="joystick-base"></div>
+                    <div class="joystick-stick" id="joystick-stick"></div>
+                </div>
+                <div class="dpad-container">
+                    <button class="dpad-btn dpad-up" data-direction="up">↑</button>
+                    <div class="dpad-row">
+                        <button class="dpad-btn dpad-left" data-direction="left">←</button>
+                        <button class="dpad-btn dpad-center"></button>
+                        <button class="dpad-btn dpad-right" data-direction="right">→</button>
+                    </div>
+                    <button class="dpad-btn dpad-down" data-direction="down">↓</button>
+                </div>
+            </div>
+
             <!-- 操作ガイド -->
             <div class="controls-guide">
-                <p>📱 スマホ: 画面をスワイプして移動</p>
+                <p>📱 スマホ: コントローラで移動</p>
                 <p>🖱️ PC: 矢印キーで移動</p>
             </div>
 
