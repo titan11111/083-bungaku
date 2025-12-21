@@ -488,17 +488,21 @@ html, body {
    章完成画面
 ======================================== */
 .chapter-complete {
-    position: absolute;
+    position: fixed;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
+    height: 100vh;
+    height: 100dvh; /* 動的ビューポート高さ（モバイル対応） */
     background: rgba(0, 0, 0, 0.9);
     display: flex;
     justify-content: center;
     align-items: center;
     backdrop-filter: blur(10px);
     animation: fadeIn 1s ease-in-out;
+    overflow: hidden;
+    z-index: 1000;
 }
 
 @keyframes fadeIn {
@@ -510,60 +514,73 @@ html, body {
     text-align: center;
     padding: 30px;
     max-width: 90%;
-    max-height: 90vh;
+    max-height: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
     overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch; /* iOS スムーズスクロール */
 }
 
 .complete-content h2 {
-    font-size: clamp(2rem, 6vw, 3rem);
-    margin-bottom: 30px;
+    font-size: clamp(1.5rem, 5vw, 2.5rem);
+    margin-bottom: 20px;
+    margin-top: 0;
     color: #3498db;
+    flex-shrink: 0;
 }
 
 .complete-quote {
-    font-size: clamp(1rem, 3vw, 1.3rem);
-    line-height: 2;
-    margin-bottom: 40px;
+    font-size: clamp(0.9rem, 2.8vw, 1.2rem);
+    line-height: 1.8;
+    margin-bottom: 20px;
     color: #ecf0f1;
+    flex-shrink: 0;
 }
 
 .literature-info {
     background: rgba(255, 255, 255, 0.05);
-    padding: 20px;
+    padding: 15px;
     border-radius: 10px;
-    margin-bottom: 30px;
+    margin-bottom: 20px;
+    flex-shrink: 0;
 }
 
 .literature-info h3 {
-    font-size: clamp(1.2rem, 3.5vw, 1.5rem);
-    margin-bottom: 15px;
+    font-size: clamp(1rem, 3vw, 1.3rem);
+    margin-bottom: 10px;
     color: #3498db;
 }
 
 .lit-title {
-    font-size: clamp(1.1rem, 3vw, 1.4rem);
-    margin-bottom: 10px;
+    font-size: clamp(1rem, 2.8vw, 1.2rem);
+    margin-bottom: 8px;
     color: #ecf0f1;
 }
 
 .lit-author {
-    font-size: clamp(0.9rem, 2.5vw, 1.1rem);
-    margin-bottom: 20px;
+    font-size: clamp(0.85rem, 2.3vw, 1rem);
+    margin-bottom: 15px;
     color: #bdc3c7;
 }
 
 .lit-quotes h4 {
-    font-size: clamp(1rem, 2.8vw, 1.2rem);
-    margin-bottom: 10px;
+    font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+    margin-bottom: 8px;
     color: #3498db;
 }
 
 #quotes-list {
     text-align: left;
     list-style-position: inside;
-    font-size: clamp(0.85rem, 2.3vw, 1rem);
+    font-size: clamp(0.75rem, 2vw, 0.9rem);
     color: #95a5a6;
-    line-height: 1.8;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
 }
 
 /* ========================================
@@ -604,6 +621,66 @@ html, body {
         bottom: 140px;
         font-size: 0.7rem;
     }
+    
+    /* 章完成画面のスマホ対応 */
+    .complete-content {
+        padding: 20px 15px;
+        max-width: 95%;
+        height: 100%;
+        max-height: 100%;
+    }
+    
+    .complete-content h2 {
+        margin-bottom: 15px;
+        font-size: clamp(1.3rem, 4.5vw, 2rem);
+    }
+    
+    .complete-quote {
+        margin-bottom: 15px;
+        font-size: clamp(0.85rem, 2.5vw, 1.1rem);
+        line-height: 1.6;
+    }
+    
+    .literature-info {
+        padding: 12px;
+        margin-bottom: 15px;
+    }
+    
+    .literature-info h3 {
+        font-size: clamp(0.95rem, 2.8vw, 1.2rem);
+        margin-bottom: 8px;
+    }
+    
+    .lit-title {
+        font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+        margin-bottom: 6px;
+    }
+    
+    .lit-author {
+        font-size: clamp(0.8rem, 2.2vw, 0.95rem);
+        margin-bottom: 12px;
+    }
+    
+    .lit-quotes h4 {
+        font-size: clamp(0.85rem, 2.3vw, 1rem);
+        margin-bottom: 6px;
+    }
+    
+    #quotes-list {
+        font-size: clamp(0.7rem, 1.8vw, 0.85rem);
+        line-height: 1.5;
+    }
+    
+    .game-btn {
+        margin-top: 15px;
+        padding: 12px 40px;
+        font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+        flex-shrink: 0;
+        position: sticky;
+        bottom: 0;
+        background: linear-gradient(135deg, #3498db, #2980b9);
+        z-index: 10;
+    }
 }
 
 @media (max-width: 480px) {
@@ -626,6 +703,59 @@ html, body {
     .controls-guide {
         bottom: 130px;
         padding: 8px 15px;
+    }
+    
+    /* 章完成画面の小画面スマホ対応 */
+    .complete-content {
+        padding: 15px 10px;
+        max-width: 98%;
+    }
+    
+    .complete-content h2 {
+        margin-bottom: 12px;
+        font-size: clamp(1.2rem, 4vw, 1.8rem);
+    }
+    
+    .complete-quote {
+        margin-bottom: 12px;
+        font-size: clamp(0.8rem, 2.3vw, 1rem);
+        line-height: 1.5;
+    }
+    
+    .literature-info {
+        padding: 10px;
+        margin-bottom: 12px;
+    }
+    
+    .literature-info h3 {
+        font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+        margin-bottom: 6px;
+    }
+    
+    .lit-title {
+        font-size: clamp(0.85rem, 2.3vw, 1rem);
+        margin-bottom: 5px;
+    }
+    
+    .lit-author {
+        font-size: clamp(0.75rem, 2vw, 0.9rem);
+        margin-bottom: 10px;
+    }
+    
+    .lit-quotes h4 {
+        font-size: clamp(0.8rem, 2.2vw, 0.95rem);
+        margin-bottom: 5px;
+    }
+    
+    #quotes-list {
+        font-size: clamp(0.65rem, 1.7vw, 0.8rem);
+        line-height: 1.4;
+    }
+    
+    .game-btn {
+        margin-top: 12px;
+        padding: 10px 35px;
+        font-size: clamp(0.85rem, 2.3vw, 1rem);
     }
 }
 
@@ -667,6 +797,59 @@ html, body {
         bottom: 100px;
         font-size: 0.65rem;
     }
+    
+    /* 横画面時の章完成画面対応 */
+    .complete-content {
+        padding: 10px 15px;
+        max-height: 100%;
+    }
+    
+    .complete-content h2 {
+        margin-bottom: 8px;
+        font-size: clamp(1rem, 3.5vw, 1.5rem);
+    }
+    
+    .complete-quote {
+        margin-bottom: 10px;
+        font-size: clamp(0.75rem, 2vw, 0.95rem);
+        line-height: 1.4;
+    }
+    
+    .literature-info {
+        padding: 8px;
+        margin-bottom: 10px;
+    }
+    
+    .literature-info h3 {
+        font-size: clamp(0.85rem, 2.3vw, 1rem);
+        margin-bottom: 5px;
+    }
+    
+    .lit-title {
+        font-size: clamp(0.8rem, 2.2vw, 0.95rem);
+        margin-bottom: 4px;
+    }
+    
+    .lit-author {
+        font-size: clamp(0.7rem, 2vw, 0.85rem);
+        margin-bottom: 8px;
+    }
+    
+    .lit-quotes h4 {
+        font-size: clamp(0.75rem, 2.1vw, 0.9rem);
+        margin-bottom: 4px;
+    }
+    
+    #quotes-list {
+        font-size: clamp(0.65rem, 1.6vw, 0.75rem);
+        line-height: 1.3;
+    }
+    
+    .game-btn {
+        margin-top: 10px;
+        padding: 8px 25px;
+        font-size: clamp(0.8rem, 2.2vw, 0.95rem);
+    }
 }
 
 /* iOS Safari対応 */
@@ -681,5 +864,15 @@ html, body {
     
     #title-screen {
         height: -webkit-fill-available;
+    }
+    
+    .chapter-complete {
+        height: -webkit-fill-available;
+        height: 100vh;
+        height: 100dvh;
+    }
+    
+    .complete-content {
+        max-height: -webkit-fill-available;
     }
 }
