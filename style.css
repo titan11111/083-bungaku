@@ -342,8 +342,8 @@ html, body {
 
 .joystick-container {
     position: relative;
-    width: 120px;
-    height: 120px;
+    width: 156px; /* 120px * 1.3 */
+    height: 156px; /* 120px * 1.3 */
     pointer-events: auto;
     touch-action: none;
 }
@@ -362,8 +362,8 @@ html, body {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 50px;
-    height: 50px;
+    width: 65px; /* 50px * 1.3 */
+    height: 65px; /* 50px * 1.3 */
     border-radius: 50%;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.7));
     border: 2px solid rgba(255, 255, 255, 0.5);
@@ -456,6 +456,10 @@ html, body {
 @media (hover: none) and (pointer: coarse) {
     .virtual-controller {
         display: flex;
+    }
+    /* スマホ版では方向パッドを非表示 */
+    .dpad-container {
+        display: none;
     }
 }
 
@@ -580,20 +584,20 @@ html, body {
         padding: 0 15px;
     }
     
+    /* ジョイスティックを1.3倍に */
     .joystick-container {
-        width: 100px;
-        height: 100px;
+        width: 130px; /* 100px * 1.3 */
+        height: 130px; /* 100px * 1.3 */
     }
     
     .joystick-stick {
-        width: 40px;
-        height: 40px;
+        width: 52px; /* 40px * 1.3 */
+        height: 52px; /* 40px * 1.3 */
     }
     
-    .dpad-btn {
-        width: 45px;
-        height: 45px;
-        font-size: 18px;
+    /* スマホ版では方向パッドを非表示 */
+    .dpad-container {
+        display: none;
     }
     
     .controls-guide {
@@ -603,20 +607,20 @@ html, body {
 }
 
 @media (max-width: 480px) {
+    /* ジョイスティックを1.3倍に */
     .joystick-container {
-        width: 90px;
-        height: 90px;
+        width: 117px; /* 90px * 1.3 */
+        height: 117px; /* 90px * 1.3 */
     }
     
     .joystick-stick {
-        width: 35px;
-        height: 35px;
+        width: 45.5px; /* 35px * 1.3 */
+        height: 45.5px; /* 35px * 1.3 */
     }
     
-    .dpad-btn {
-        width: 40px;
-        height: 40px;
-        font-size: 16px;
+    /* スマホ版では方向パッドを非表示 */
+    .dpad-container {
+        display: none;
     }
     
     .controls-guide {
@@ -643,20 +647,20 @@ html, body {
         bottom: 10px;
     }
     
+    /* ジョイスティックを1.3倍に */
     .joystick-container {
-        width: 80px;
-        height: 80px;
+        width: 104px; /* 80px * 1.3 */
+        height: 104px; /* 80px * 1.3 */
     }
     
     .joystick-stick {
-        width: 35px;
-        height: 35px;
+        width: 45.5px; /* 35px * 1.3 */
+        height: 45.5px; /* 35px * 1.3 */
     }
     
-    .dpad-btn {
-        width: 35px;
-        height: 35px;
-        font-size: 14px;
+    /* スマホ版では方向パッドを非表示 */
+    .dpad-container {
+        display: none;
     }
     
     .controls-guide {
