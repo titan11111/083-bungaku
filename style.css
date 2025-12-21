@@ -7,13 +7,21 @@
     box-sizing: border-box;
 }
 
-body {
+html, body {
     font-family: 'Hiragino Mincho ProN', 'Yu Mincho', '游明朝', serif;
     overflow: hidden;
     background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
     color: #fff;
     width: 100vw;
     height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* ========================================
@@ -26,8 +34,11 @@ body {
     justify-content: center;
     align-items: center;
     background: linear-gradient(135deg, #2c3e50 0%, #34495e 50%, #2c3e50 100%);
-    position: relative;
+    position: fixed;
+    top: 0;
+    left: 0;
     overflow: hidden;
+    touch-action: none;
 }
 
 #title-screen::before {
@@ -116,9 +127,31 @@ body {
     border: none;
     border-radius: 50px;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
     margin-top: 20px;
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.game-btn::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    transform: translate(-50%, -50%);
+    transition: width 0.3s, height 0.3s;
+}
+
+.game-btn:active::before {
+    width: 300px;
+    height: 300px;
 }
 
 .game-btn:hover {
@@ -127,7 +160,8 @@ body {
 }
 
 .game-btn:active {
-    transform: translateY(-1px);
+    transform: translateY(0px) scale(0.95);
+    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.4);
 }
 
 .small-btn {
@@ -139,11 +173,38 @@ body {
     border: none;
     border-radius: 25px;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.small-btn::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    transform: translate(-50%, -50%);
+    transition: width 0.3s, height 0.3s;
+}
+
+.small-btn:active::before {
+    width: 200px;
+    height: 200px;
 }
 
 .small-btn:hover {
     background: #2980b9;
+}
+
+.small-btn:active {
+    transform: scale(0.95);
+    background: #21618c;
 }
 
 /* ========================================
@@ -152,7 +213,11 @@ body {
 #game-screen {
     width: 100vw;
     height: 100vh;
-    position: relative;
+    position: fixed;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    touch-action: none;
 }
 
 #game-canvas {
@@ -160,6 +225,10 @@ body {
     height: 100%;
     display: block;
     touch-action: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 0;
 }
 
 /* ========================================
@@ -256,11 +325,146 @@ body {
 }
 
 /* ========================================
+   仮想コントローラ
+======================================== */
+.virtual-controller {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 20px;
+    pointer-events: none;
+    z-index: 100;
+}
+
+.joystick-container {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.joystick-base {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.joystick-stick {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.7));
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    transition: transform 0.1s ease-out;
+    pointer-events: none;
+}
+
+.joystick-stick.active {
+    box-shadow: 0 4px 20px rgba(52, 152, 219, 0.6);
+    border-color: rgba(52, 152, 219, 0.8);
+}
+
+.dpad-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.dpad-row {
+    display: flex;
+    gap: 5px;
+}
+
+.dpad-btn {
+    width: 50px;
+    height: 50px;
+    border: none;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    color: white;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.dpad-btn::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    transform: translate(-50%, -50%);
+    transition: width 0.2s, height 0.2s;
+}
+
+.dpad-btn:active::before {
+    width: 100px;
+    height: 100px;
+}
+
+.dpad-btn:active {
+    transform: scale(0.9);
+    background: rgba(52, 152, 219, 0.8);
+    border-color: rgba(52, 152, 219, 1);
+    box-shadow: 0 0 15px rgba(52, 152, 219, 0.6);
+}
+
+.dpad-center {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* PCではコントローラを非表示 */
+@media (min-width: 769px) {
+    .virtual-controller {
+        display: none;
+    }
+}
+
+/* タッチデバイスでのみ表示 */
+@media (hover: none) and (pointer: coarse) {
+    .virtual-controller {
+        display: flex;
+    }
+}
+
+/* ========================================
    操作ガイド
 ======================================== */
 .controls-guide {
     position: absolute;
-    bottom: 20px;
+    bottom: 160px;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(0, 0, 0, 0.6);
@@ -269,6 +473,7 @@ body {
     text-align: center;
     font-size: clamp(0.7rem, 2vw, 0.9rem);
     pointer-events: none;
+    backdrop-filter: blur(5px);
 }
 
 .controls-guide p {
@@ -370,6 +575,54 @@ body {
         flex-direction: column;
         align-items: center;
     }
+    
+    .virtual-controller {
+        padding: 0 15px;
+    }
+    
+    .joystick-container {
+        width: 100px;
+        height: 100px;
+    }
+    
+    .joystick-stick {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .dpad-btn {
+        width: 45px;
+        height: 45px;
+        font-size: 18px;
+    }
+    
+    .controls-guide {
+        bottom: 140px;
+        font-size: 0.7rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .joystick-container {
+        width: 90px;
+        height: 90px;
+    }
+    
+    .joystick-stick {
+        width: 35px;
+        height: 35px;
+    }
+    
+    .dpad-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 16px;
+    }
+    
+    .controls-guide {
+        bottom: 130px;
+        padding: 8px 15px;
+    }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
@@ -384,5 +637,45 @@ body {
     
     .game-btn {
         padding: 10px 30px;
+    }
+    
+    .virtual-controller {
+        bottom: 10px;
+    }
+    
+    .joystick-container {
+        width: 80px;
+        height: 80px;
+    }
+    
+    .joystick-stick {
+        width: 35px;
+        height: 35px;
+    }
+    
+    .dpad-btn {
+        width: 35px;
+        height: 35px;
+        font-size: 14px;
+    }
+    
+    .controls-guide {
+        bottom: 100px;
+        font-size: 0.65rem;
+    }
+}
+
+/* iOS Safari対応 */
+@supports (-webkit-touch-callout: none) {
+    body {
+        height: -webkit-fill-available;
+    }
+    
+    #game-screen {
+        height: -webkit-fill-available;
+    }
+    
+    #title-screen {
+        height: -webkit-fill-available;
     }
 }
