@@ -286,6 +286,15 @@ const chapters = [
 ];
 
 // ========================================
+// ユーティリティ関数
+// ========================================
+// スマホ版かどうかを判定する関数
+function isMobileDevice() {
+    return window.matchMedia('(hover: none) and (pointer: coarse)').matches || 
+           window.innerWidth <= 768;
+}
+
+// ========================================
 // 初期化
 // ========================================
 window.addEventListener("DOMContentLoaded", () => {
@@ -365,6 +374,14 @@ function startChapter(n) {
 
     showPoem(chapter.poems[0]);
     showMessage(`${chapter.num}:${chapter.label1}を${chapter.poems.length}つ集めよう`);
+    
+    // スマホ版の場合、操作ガイドを非表示にする
+    if (isMobileDevice()) {
+        const controlsGuide = document.querySelector('.controls-guide');
+        if (controlsGuide) {
+            controlsGuide.style.display = 'none';
+        }
+    }
 }
 
 // ========================================
