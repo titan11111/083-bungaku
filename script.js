@@ -14,6 +14,17 @@ let moveZ = 0;
 let currentChapter = 1;
 let animationId = null;
 
+// コントローラ関連
+let joystickActive = false;
+let joystickX = 0;
+let joystickZ = 0;
+let dpadActive = { up: false, down: false, left: false, right: false };
+
+// ダブルタッチ防止
+let lastTouchTime = 0;
+let touchCooldown = 300; // ミリ秒
+let isProcessingTouch = false;
+
 // 音楽関連
 let bgMusic = null;
 let synth = null;
@@ -278,24 +289,34 @@ const chapters = [
 // 初期化
 // ========================================
 window.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("start-btn").addEventListener("click", async () => {
-        await Tone.start();
-        startChapter(currentChapter);
-    });
-
-    document.getElementById("message-ok").addEventListener("click", () => {
-        document.getElementById("message-box").style.display = "none";
-    });
-
-    document.getElementById("continue-btn").addEventListener("click", () => {
-        document.getElementById("chapter-complete").style.display = "none";
-
-        if (currentChapter < 11) {
-            currentChapter++;
+    // ボタンイベント（ダブルタッチ防止付き）
+    document.getElementById("start-btn").addEventListener("click", async (e) => {
+        e.preventDefault();
+        preventDoubleTouch(async () => {
+            await Tone.start();
             startChapter(currentChapter);
-        } else {
-            showMessage("全11章クリア!お疲れ様でした。魂の旅は永遠に続きます。");
-        }
+        });
+    });
+
+    document.getElementById("message-ok").addEventListener("click", (e) => {
+        e.preventDefault();
+        preventDoubleTouch(() => {
+            document.getElementById("message-box").style.display = "none";
+        });
+    });
+
+    document.getElementById("continue-btn").addEventListener("click", (e) => {
+        e.preventDefault();
+        preventDoubleTouch(() => {
+            document.getElementById("chapter-complete").style.display = "none";
+
+            if (currentChapter < 11) {
+                currentChapter++;
+                startChapter(currentChapter);
+            } else {
+                showMessage("全11章クリア!お疲れ様でした。魂の旅は永遠に続きます。");
+            }
+        });
     });
 
     updateTitleScreen(1);
@@ -398,10 +419,25 @@ function startMusic(chapterNum) {
 function initThreeJS() {
     const canvas = document.getElementById("game-canvas");
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    
+    // 画面サイズの取得（iOS対応）
+    const getViewportSize = () => {
+        const width = window.innerWidth || document.documentElement.clientWidth;
+        const height = window.innerHeight || document.documentElement.clientHeight;
+        return { width, height };
+    };
+    
+    const viewport = getViewportSize();
+    camera = new THREE.PerspectiveCamera(75, viewport.width / viewport.height, 0.1, 1000);
     camera.position.set(0, 8, 15);
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer = new THREE.WebGLRenderer({ 
+        canvas, 
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance"
+    });
+    renderer.setSize(viewport.width, viewport.height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // パフォーマンス考慮
     renderer.shadowMap.enabled = true;
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
@@ -410,10 +446,17 @@ function initThreeJS() {
     directionalLight.castShadow = true;
     scene.add(ambientLight, directionalLight);
 
-    window.addEventListener("resize", () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
+    const handleResize = () => {
+        const viewport = getViewportSize();
+        camera.aspect = viewport.width / viewport.height;
         camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setSize(viewport.width, viewport.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    };
+
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", () => {
+        setTimeout(handleResize, 100); // iOSの向き変更時の遅延対応
     });
 }
 
@@ -1213,9 +1256,30 @@ function createMemoryFragments(chapter) {
 }
 
 // ========================================
+// ダブルタッチ防止ヘルパー
+// ========================================
+function preventDoubleTouch(callback) {
+    const now = Date.now();
+    if (isProcessingTouch || (now - lastTouchTime < touchCooldown)) {
+        return false;
+    }
+    isProcessingTouch = true;
+    lastTouchTime = now;
+    
+    const result = callback();
+    
+    setTimeout(() => {
+        isProcessingTouch = false;
+    }, touchCooldown);
+    
+    return result;
+}
+
+// ========================================
 // 操作設定
 // ========================================
 function setupControls() {
+    // キーボード操作
     window.addEventListener("keydown", (e) => {
         keys[e.key] = true;
     });
@@ -1224,14 +1288,33 @@ function setupControls() {
         keys[e.key] = false;
     });
 
+    // ジョイスティック設定
+    setupJoystick();
+    
+    // 方向キーパッド設定
+    setupDpad();
+    
+    // キャンバスのタッチ操作（コントローラ以外の領域）
     const canvas = document.getElementById("game-canvas");
     
     canvas.addEventListener("touchstart", (e) => {
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-    });
+        // コントローラの領域でない場合のみ処理
+        const target = e.target;
+        if (target.closest('.virtual-controller')) {
+            return;
+        }
+        
+        preventDoubleTouch(() => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        });
+    }, { passive: true });
 
     canvas.addEventListener("touchmove", (e) => {
+        if (e.target.closest('.virtual-controller')) {
+            return;
+        }
+        
         e.preventDefault();
         const touchX = e.touches[0].clientX;
         const touchY = e.touches[0].clientY;
@@ -1244,11 +1327,177 @@ function setupControls() {
 
         touchStartX = touchX;
         touchStartY = touchY;
-    });
+    }, { passive: false });
 
     canvas.addEventListener("touchend", () => {
-        moveX = 0;
-        moveZ = 0;
+        if (!joystickActive) {
+            moveX = 0;
+            moveZ = 0;
+        }
+    }, { passive: true });
+}
+
+// ========================================
+// ジョイスティック設定
+// ========================================
+function setupJoystick() {
+    const joystickContainer = document.querySelector('.joystick-container');
+    const joystickStick = document.getElementById('joystick-stick');
+    
+    if (!joystickContainer || !joystickStick) return;
+    
+    const containerRect = joystickContainer.getBoundingClientRect();
+    const centerX = containerRect.left + containerRect.width / 2;
+    const centerY = containerRect.top + containerRect.height / 2;
+    const maxDistance = containerRect.width / 2 - 25;
+    
+    let isDragging = false;
+    
+    const handleStart = (clientX, clientY) => {
+        preventDoubleTouch(() => {
+            isDragging = true;
+            joystickActive = true;
+            joystickStick.classList.add('active');
+            updateJoystick(clientX, clientY);
+        });
+    };
+    
+    const handleMove = (clientX, clientY) => {
+        if (isDragging) {
+            updateJoystick(clientX, clientY);
+        }
+    };
+    
+    const handleEnd = () => {
+        if (isDragging) {
+            isDragging = false;
+            joystickActive = false;
+            joystickStick.classList.remove('active');
+            joystickX = 0;
+            joystickZ = 0;
+            joystickStick.style.transform = 'translate(-50%, -50%)';
+        }
+    };
+    
+    const updateJoystick = (clientX, clientY) => {
+        const deltaX = clientX - centerX;
+        const deltaY = clientY - centerY;
+        const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+        
+        if (distance > maxDistance) {
+            const angle = Math.atan2(deltaY, deltaX);
+            joystickX = Math.cos(angle) * maxDistance;
+            joystickZ = Math.sin(angle) * maxDistance;
+        } else {
+            joystickX = deltaX;
+            joystickZ = deltaY;
+        }
+        
+        const normalizedX = joystickX / maxDistance;
+        const normalizedZ = joystickZ / maxDistance;
+        
+        joystickX = normalizedX;
+        joystickZ = normalizedZ;
+        
+        joystickStick.style.transform = `translate(calc(-50% + ${joystickX * maxDistance}px), calc(-50% + ${joystickZ * maxDistance}px))`;
+    };
+    
+    // タッチイベント
+    joystickContainer.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const touch = e.touches[0];
+        handleStart(touch.clientX, touch.clientY);
+    }, { passive: false });
+    
+    joystickContainer.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (isDragging && e.touches[0]) {
+            handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: false });
+    
+    joystickContainer.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        handleEnd();
+    }, { passive: false });
+    
+    joystickContainer.addEventListener('touchcancel', (e) => {
+        e.preventDefault();
+        handleEnd();
+    }, { passive: false });
+    
+    // マウスイベント（デバッグ用）
+    joystickContainer.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        handleStart(e.clientX, e.clientY);
+        
+        const handleMouseMove = (e) => {
+            handleMove(e.clientX, e.clientY);
+        };
+        
+        const handleMouseUp = () => {
+            handleEnd();
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+        };
+        
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp);
+    });
+}
+
+// ========================================
+// 方向キーパッド設定
+// ========================================
+function setupDpad() {
+    const dpadButtons = document.querySelectorAll('.dpad-btn[data-direction]');
+    
+    dpadButtons.forEach(btn => {
+        const direction = btn.getAttribute('data-direction');
+        
+        const handleStart = () => {
+            preventDoubleTouch(() => {
+                dpadActive[direction] = true;
+                btn.style.transform = 'scale(0.9)';
+            });
+        };
+        
+        const handleEnd = () => {
+            dpadActive[direction] = false;
+            btn.style.transform = 'scale(1)';
+        };
+        
+        // タッチイベント
+        btn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleStart();
+        }, { passive: false });
+        
+        btn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleEnd();
+        }, { passive: false });
+        
+        btn.addEventListener('touchcancel', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleEnd();
+        }, { passive: false });
+        
+        // マウスイベント
+        btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            handleStart();
+            
+            const handleMouseUp = () => {
+                handleEnd();
+                document.removeEventListener('mouseup', handleMouseUp);
+            };
+            
+            document.addEventListener('mouseup', handleMouseUp);
+        });
     });
 }
 
@@ -1257,18 +1506,42 @@ function setupControls() {
 // ========================================
 function updatePlayer() {
     const speed = 0.2;
+    let deltaX = 0;
+    let deltaZ = 0;
 
-    if (keys["ArrowUp"] || keys["w"]) player.position.z -= speed;
-    if (keys["ArrowDown"] || keys["s"]) player.position.z += speed;
-    if (keys["ArrowLeft"] || keys["a"]) player.position.x -= speed;
-    if (keys["ArrowRight"] || keys["d"]) player.position.x += speed;
+    // キーボード操作
+    if (keys["ArrowUp"] || keys["w"]) deltaZ -= speed;
+    if (keys["ArrowDown"] || keys["s"]) deltaZ += speed;
+    if (keys["ArrowLeft"] || keys["a"]) deltaX -= speed;
+    if (keys["ArrowRight"] || keys["d"]) deltaX += speed;
 
-    player.position.x += moveX;
-    player.position.z += moveZ;
+    // ジョイスティック操作
+    if (joystickActive) {
+        deltaX += joystickX * speed * 1.5;
+        deltaZ += joystickZ * speed * 1.5;
+    }
 
+    // 方向キーパッド操作
+    if (dpadActive.up) deltaZ -= speed;
+    if (dpadActive.down) deltaZ += speed;
+    if (dpadActive.left) deltaX -= speed;
+    if (dpadActive.right) deltaX += speed;
+
+    // 従来のスワイプ操作（コントローラが非アクティブな場合のみ）
+    if (!joystickActive && !Object.values(dpadActive).some(v => v)) {
+        player.position.x += moveX;
+        player.position.z += moveZ;
+    }
+
+    // 移動を適用
+    player.position.x += deltaX;
+    player.position.z += deltaZ;
+
+    // 境界チェック
     player.position.x = Math.max(-45, Math.min(45, player.position.x));
     player.position.z = Math.max(-45, Math.min(45, player.position.z));
 
+    // カメラ更新
     camera.position.x = player.position.x;
     camera.position.z = player.position.z + 15;
     camera.lookAt(player.position);
@@ -1468,4 +1741,17 @@ function resetScene() {
     stars = [];
     decorations = [];
     transformableObjects = [];
+    
+    // コントローラ状態リセット
+    joystickActive = false;
+    joystickX = 0;
+    joystickZ = 0;
+    dpadActive = { up: false, down: false, left: false, right: false };
+    
+    // ジョイスティックを中央に戻す
+    const joystickStick = document.getElementById('joystick-stick');
+    if (joystickStick) {
+        joystickStick.style.transform = 'translate(-50%, -50%)';
+        joystickStick.classList.remove('active');
+    }
 }
