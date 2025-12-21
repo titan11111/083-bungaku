@@ -1,1774 +1,578 @@
-// ========================================
-// グローバル変数
-// ========================================
-let scene, camera, renderer;
-let player, ground;
-let memoryFragments = [];
-let collectedMemories = 0;
-let timeFlow = 0;
-let keys = {};
-let touchStartX = 0;
-let touchStartY = 0;
-let moveX = 0;
-let moveZ = 0;
-let currentChapter = 1;
-let animationId = null;
-
-// コントローラ関連
-let joystickActive = false;
-let joystickX = 0;
-let joystickZ = 0;
-let dpadActive = { up: false, down: false, left: false, right: false };
-
-// ダブルタッチ防止
-let lastTouchTime = 0;
-let touchCooldown = 300; // ミリ秒
-let isProcessingTouch = false;
-
-// 音楽関連
-let bgMusic = null;
-let synth = null;
-
-// 各章専用の3Dオブジェクト
-let stars = [];
-let decorations = [];
-let transformableObjects = [];
-
-// ========================================
-// 11章分の章データ
-// ========================================
-const chapters = [
-    {
-        num: "第一章",
-        name: "無常の川",
-        quote: "「ゆく川の流れは絶えずして…」",
-        completeTitle: "第一章 完成",
-        completeQuote: "「すべては流れ、すべては変わる。<br>されど、記憶だけは永遠に残る。」",
-        work: "方丈記",
-        author: "鴨長明",
-        poems: [
-            "ゆく川の流れは絶えずして",
-            "しかも、もとの水にあらず",
-            "よどみに浮かぶうたかたは",
-            "かつ消え、かつ結びて",
-            "久しくとどまりたるためしなし"
-        ],
-        bgColor: 0x4A6B8A,
-        finalColor: 0x87CEEB,
-        label1: "記憶の断片",
-        label2: "世界の変容"
-    },
-    {
-        num: "第二章",
-        name: "罪と贖罪の街",
-        quote: "「苦しみと悩みは、偉大な自覚への道」",
-        completeTitle: "第二章 完成",
-        completeQuote: "「罪は魂を重くするが、<br>贖罪は魂を自由にする。」",
-        work: "罪と罰",
-        author: "フョードル・ドストエフスキー",
-        poems: [
-            "苦しみと悩みは、偉大な自覚への道",
-            "罪は懺悔によってのみ贖われる",
-            "人は他者への愛を通して救済に至る",
-            "良心と向き合うことで自由を得る",
-            "貧しさは犯罪の理由にはならない",
-            "人は自分の罪を自ら裁かなければならない"
-        ],
-        bgColor: 0x1A1410,
-        finalColor: 0x8B7355,
-        label1: "魂の断片",
-        label2: "良心の声"
-    },
-    {
-        num: "第三章",
-        name: "星の王子さま",
-        quote: "「大切なものは心で感じるもの」",
-        completeTitle: "第三章 完成",
-        completeQuote: "「本当に大切なものは、<br>心の目で見なければ見えない。」",
-        work: "星の王子さま",
-        author: "サン=テグジュペリ",
-        poems: [
-            "大切なものは心で感じるもの",
-            "愛情を注いだものが特別な存在になる",
-            "砂漠が美しいのは希望を秘めているから",
-            "おとなもみなかつては子供だった",
-            "別れは悲しいが再会を信じる気持ち",
-            "星の輝きは心を照らす"
-        ],
-        bgColor: 0x050520,
-        finalColor: 0x1A1A4E,
-        label1: "星のかけら",
-        label2: "星の輝き"
-    },
-    {
-        num: "第四章",
-        name: "異邦人の砂漠",
-        quote: "「きょう、ママンが死んだ」",
-        completeTitle: "第四章 完成",
-        completeQuote: "「太陽の眩しさに我を失い、<br>世界の優しい無関心に心を開いた。」",
-        work: "異邦人",
-        author: "アルベール・カミュ",
-        poems: [
-            "きょう、ママンが死んだ",
-            "太陽の眩しさに我を失った",
-            "世界の優しい無関心に心を開いた",
-            "自分は幸福だと思った瞬間がある",
-            "不条理の中で生きることを学んだ",
-            "真実は沈黙の中で浮かび上がる",
-            "明日、僕は死ぬだろう"
-        ],
-        bgColor: 0xC19A6B,
-        finalColor: 0x8FBC8F,
-        label1: "砂の記憶",
-        label2: "灼熱の意識"
-    },
-    {
-        num: "第五章",
-        name: "雅の宮廷",
-        quote: "「いづれの御時にか…」",
-        completeTitle: "第五章 完成",
-        completeQuote: "「光る君の物語は、<br>千年の時を超えて今も輝く。」",
-        work: "源氏物語",
-        author: "紫式部",
-        poems: [
-            "いづれの御時にか、女御更衣あまた候ひ給ひける中に",
-            "光る君とぞ人々申しける",
-            "もののあはれ",
-            "移ろいゆく恋",
-            "宮廷の栄華と儚さ",
-            "花の命は短く人の心は移ろいやすい",
-            "逢えぬ恋の切なさ",
-            "人の心は測り知れない"
-        ],
-        bgColor: 0x4A2850,
-        finalColor: 0xE6B8FF,
-        label1: "雅の欠片",
-        label2: "宮廷の調べ"
-    },
-    {
-        num: "第六章",
-        name: "海の日記",
-        quote: "「男もすなる日記といふものを…」",
-        completeTitle: "第六章 完成",
-        completeQuote: "「海を渡る旅は、<br>心の旅でもあった。」",
-        work: "土佐日記",
-        author: "紀貫之",
-        poems: [
-            "男もすなる日記といふものを、女もしてみむとてするなり",
-            "京に向かひて船に乗る",
-            "波路遥かに雲に隔たる",
-            "帰る嬉しさに",
-            "よき日よき時に",
-            "船の道は浪にまかせて",
-            "風吹けば波立ちぬ",
-            "都にはやく着きにしがな"
-        ],
-        bgColor: 0x003855,
-        finalColor: 0x4A90E2,
-        label1: "航海の記憶",
-        label2: "波の旋律"
-    },
-    {
-        num: "第七章",
-        name: "奥の細道",
-        quote: "「月日は百代の過客にして…」",
-        completeTitle: "第七章 完成",
-        completeQuote: "「旅の終わりは、<br>また新たな旅の始まり。」",
-        work: "奥の細道",
-        author: "松尾芭蕉",
-        poems: [
-            "月日は百代の過客にして、行きかふ年も又旅人也",
-            "古人も多く旅に死せるあり",
-            "草の戸も住み替わる代ぞ雛の家",
-            "閑さや岩にしみ入る蝉の声",
-            "五月雨をあつめて早し最上川",
-            "夏草や兵どもが夢の跡",
-            "荒海や佐渡によこたふ天河",
-            "旅に病んで夢は枯野をかけ廻る"
-        ],
-        bgColor: 0x1F2F2F,
-        finalColor: 0x6B8E6B,
-        label1: "旅の足跡",
-        label2: "風雅の音"
-    },
-    {
-        num: "第八章",
-        name: "草枕の山",
-        quote: "「智に働けば角が立つ…」",
-        completeTitle: "第八章 完成",
-        completeQuote: "「非人情の美の世界へ、<br>ようこそ。」",
-        work: "草枕",
-        author: "夏目漱石",
-        poems: [
-            "智に働けば角が立つ",
-            "情に棹させば流される",
-            "意地を通せば窮屈だ",
-            "兎角に人の世は住みにくい",
-            "住みにくさが高じると、安い所へ引き越したくなる",
-            "人の世を作ったものは神でもなければ鬼でもない",
-            "やはり向う三軒両隣にちらちらするただの人である",
-            "非人情の美を求める旅"
-        ],
-        bgColor: 0x3A4A2F,
-        finalColor: 0x8FBC8F,
-        label1: "非人情の欠片",
-        label2: "美の意識"
-    },
-    {
-        num: "第九章",
-        name: "蜘蛛の糸",
-        quote: "「ある日の事でございます」",
-        completeTitle: "第九章 完成",
-        completeQuote: "「慈悲の糸は細く、<br>されど、希望の光となる。」",
-        work: "蜘蛛の糸",
-        author: "芥川龍之介",
-        poems: [
-            "ある日の事でございます",
-            "お釈迦様は極楽の蓮池のふちを",
-            "地獄の底を覗いて御覧になりました",
-            "一筋の蜘蛛の糸が、銀の針のように光って",
-            "自分ばかり地獄から抜け出そうとする",
-            "糸はふつりと真中から断れて",
-            "カンダタは逆さまに落ちて行きました",
-            "お釈迦様は悲しそうな御顔をなさいました"
-        ],
-        bgColor: 0x0A0A0A,
-        finalColor: 0x4A2020,
-        label1: "糸の記憶",
-        label2: "救済の光"
-    },
-    {
-        num: "第十章",
-        name: "人間失格の闇",
-        quote: "「恥の多い生涯を送って来ました」",
-        completeTitle: "第十章 完成",
-        completeQuote: "「人間、失格。<br>されど、魂は消えず。」",
-        work: "人間失格",
-        author: "太宰治",
-        poems: [
-            "恥の多い生涯を送って来ました",
-            "自分には、人間の生活というものが、見当つかないのです",
-            "自分は、他人と対等に話が出来ません",
-            "道化でした",
-            "世間とは、君じゃないか",
-            "生きている事、それは苦痛でした",
-            "ただ、一さいは過ぎて行きます",
-            "いまは自分には、幸福も不幸もありません"
-        ],
-        bgColor: 0x1A1A1A,
-        finalColor: 0x4A4A4A,
-        label1: "失格の痕跡",
-        label2: "闇の深さ"
-    },
-    {
-        num: "第十一章",
-        name: "銀河鉄道の夜",
-        quote: "「銀河ステーション、銀河ステーション」",
-        completeTitle: "第十一章 完成 - 全章制覇",
-        completeQuote: "「本当の幸いとは何か。<br>魂の旅は、永遠に続く。」",
-        work: "銀河鉄道の夜",
-        author: "宮沢賢治",
-        poems: [
-            "銀河ステーション、銀河ステーション",
-            "ああ、あのひとのほんたうの幸福をさがしに行かう",
-            "本当の幸せは何かを探す旅",
-            "天の川がまるで二つに分かれて",
-            "さくりの火が赤くうつくしく燃えて",
-            "もうどこまでも行ける切符を持っているんだ",
-            "カムパネルラ、また僕たち二人きりになったねえ",
-            "ジョバンニはもうすっかり目がさめて"
-        ],
-        bgColor: 0x000022,
-        finalColor: 0x1A1A5E,
-        label1: "銀河の欠片",
-        label2: "幸福の光"
-    }
-];
-
-// ========================================
-// ユーティリティ関数
-// ========================================
-// スマホ版かどうかを判定する関数
-function isMobileDevice() {
-    return window.matchMedia('(hover: none) and (pointer: coarse)').matches || 
-           window.innerWidth <= 768;
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
 }
 
-// ========================================
-// 初期化
-// ========================================
-window.addEventListener("DOMContentLoaded", () => {
-    // ボタンイベント（ダブルタッチ防止付き）
-    document.getElementById("start-btn").addEventListener("click", async (e) => {
-        e.preventDefault();
-        preventDoubleTouch(async () => {
-            await Tone.start();
-            startChapter(currentChapter);
-        });
-    });
-
-    document.getElementById("message-ok").addEventListener("click", (e) => {
-        e.preventDefault();
-        preventDoubleTouch(() => {
-            document.getElementById("message-box").style.display = "none";
-        });
-    });
-
-    document.getElementById("continue-btn").addEventListener("click", (e) => {
-        e.preventDefault();
-        preventDoubleTouch(() => {
-            document.getElementById("chapter-complete").style.display = "none";
-
-            if (currentChapter < 11) {
-                currentChapter++;
-                startChapter(currentChapter);
-            } else {
-                showMessage("全11章クリア!お疲れ様でした。魂の旅は永遠に続きます。");
-            }
-        });
-    });
-
-    updateTitleScreen(1);
-});
-
-// ========================================
-// タイトル画面更新
-// ========================================
-function updateTitleScreen(chapterNum) {
-    const chapter = chapters[chapterNum - 1];
-    document.getElementById('title-chapter-num').textContent = chapter.num;
-    document.getElementById('title-chapter-name').textContent = chapter.name;
-    document.getElementById('title-chapter-quote').textContent = chapter.quote;
+html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: fixed;
+    /* iOS Safari のバウンススクロール防止 */
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: touch;
 }
 
-// ========================================
-// 章開始共通関数
-// ========================================
-function startChapter(n) {
-    currentChapter = n;
-    const chapter = chapters[n - 1];
+body {
+    font-family: 'Arial', sans-serif;
+    background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+    color: #fff;
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh; /* 動的ビューポート高さ */
+    width: 100vw;
+    width: 100dvw; /* 動的ビューポート幅 */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    /* iOS Safe Area 対応 */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* 画面見切れ防止 */
+    min-width: 100%;
+    min-height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+}
 
-    updateTitleScreen(n);
+.screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    width: 100dvw;
+    height: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 1000;
+    overflow: hidden;
+    /* 画面見切れ防止 */
+    box-sizing: border-box;
+    max-width: 100vw;
+    max-height: 100vh;
+}
 
-    document.getElementById('title-screen').style.display = 'none';
-    document.getElementById('game-screen').style.display = 'block';
+.hidden {
+    display: none !important;
+}
 
-    resetScene();
+h1 {
+    font-size: 2.5rem;
+    margin-bottom: 20px;
+    text-shadow: 2px 2px 8px rgba(255, 0, 0, 0.5);
+    color: #ff4444;
+}
 
-    document.getElementById('status-label-1').textContent = chapter.label1;
-    document.getElementById('status-label-2').textContent = chapter.label2;
-    document.getElementById('memory-count').textContent = '0';
-    document.getElementById('memory-total').textContent = chapter.poems.length;
-    document.getElementById('time-flow').textContent = '0';
+h2 {
+    font-size: 2rem;
+    margin-bottom: 20px;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+}
 
-    document.getElementById('complete-title').textContent = chapter.completeTitle;
-    document.getElementById('complete-quote').innerHTML = chapter.completeQuote;
+p {
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+    text-align: center;
+}
 
-    scene.background = new THREE.Color(chapter.bgColor);
-    createWorld(chapter);
-    createPlayer();
-    createMemoryFragments(chapter);
-    setupControls();
-    startMusic(n);
-    animate(chapter);
+.btn {
+    padding: 15px 40px;
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #fff;
+    background: linear-gradient(135deg, #c0392b 0%, #8b0000 100%);
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    margin: 10px;
+    transition: transform 0.1s ease-out, box-shadow 0.1s ease-out, background 0.1s ease-out;
+    box-shadow: 0 4px 15px rgba(192, 57, 43, 0.6);
+    /* iOS タッチ最適化 */
+    -webkit-tap-highlight-color: rgba(192, 57, 43, 0.3);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    /* ダブルタップ防止 */
+    pointer-events: auto;
+    position: relative;
+    /* ボタンの打感強化 */
+    will-change: transform;
+}
 
-    showPoem(chapter.poems[0]);
-    showMessage(`${chapter.num}:${chapter.label1}を${chapter.poems.length}つ集めよう`);
-    
-    // スマホ版の場合、操作ガイドを非表示にする
-    if (isMobileDevice()) {
-        const controlsGuide = document.querySelector('.controls-guide');
-        if (controlsGuide) {
-            controlsGuide.style.display = 'none';
-        }
+.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(192, 57, 43, 0.8);
+}
+
+.btn:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: 0 2px 8px rgba(192, 57, 43, 0.9);
+    background: linear-gradient(135deg, #8b0000 0%, #5a0000 100%);
+}
+
+/* タッチデバイスでのホバー効果を無効化 */
+@media (hover: none) and (pointer: coarse) {
+    .btn:hover {
+        transform: none;
+        box-shadow: 0 4px 15px rgba(192, 57, 43, 0.6);
     }
 }
 
-// ========================================
-// 音楽開始
-// ========================================
-function startMusic(chapterNum) {
-    if (bgMusic) {
-        bgMusic.dispose();
-    }
-
-    const melodies = [
-        ['C4', 'E4', 'G4', 'A4', 'G4', 'E4', 'C4', 'D4'],
-        ['D3', 'F3', 'A3', 'C4', 'A3', 'F3', 'D3', 'E3'],
-        ['G4', 'B4', 'D5', 'G5', 'D5', 'B4', 'G4', 'A4'],
-        ['E4', 'G4', 'B4', 'E5', 'B4', 'G4', 'E4', 'F#4'],
-        ['A3', 'C4', 'E4', 'A4', 'E4', 'C4', 'A3', 'B3'],
-        ['F3', 'A3', 'C4', 'F4', 'C4', 'A3', 'F3', 'G3'],
-        ['D4', 'F4', 'A4', 'D5', 'A4', 'F4', 'D4', 'E4'],
-        ['G3', 'B3', 'D4', 'G4', 'D4', 'B3', 'G3', 'A3'],
-        ['C3', 'E3', 'G3', 'C4', 'G3', 'E3', 'C3', 'D3'],
-        ['A2', 'C3', 'E3', 'A3', 'E3', 'C3', 'A2', 'B2'],
-        ['E3', 'G3', 'B3', 'E4', 'B3', 'G3', 'E3', 'F#3']
-    ];
-
-    synth = new Tone.PolySynth(Tone.Synth, {
-        oscillator: { type: 'sine' },
-        envelope: {
-            attack: 0.5,
-            decay: 0.3,
-            sustain: 0.4,
-            release: 1
-        }
-    }).toDestination();
-
-    synth.volume.value = -15;
-
-    const melody = melodies[chapterNum - 1];
-    const pattern = new Tone.Pattern((time, note) => {
-        synth.triggerAttackRelease(note, '4n', time);
-    }, melody, 'up');
-
-    pattern.start(0);
-    Tone.Transport.bpm.value = 60;
-    Tone.Transport.start();
-
-    bgMusic = pattern;
+.btn-secondary {
+    background: linear-gradient(135deg, #6b6b6b 0%, #4a4a4a 100%);
+    box-shadow: 0 4px 15px rgba(107, 107, 107, 0.4);
 }
 
-// ========================================
-// Three.js 初期化
-// ========================================
-function initThreeJS() {
-    const canvas = document.getElementById("game-canvas");
-    scene = new THREE.Scene();
-    
-    // 画面サイズの取得（iOS対応）
-    const getViewportSize = () => {
-        const width = window.innerWidth || document.documentElement.clientWidth;
-        const height = window.innerHeight || document.documentElement.clientHeight;
-        return { width, height };
-    };
-    
-    const viewport = getViewportSize();
-    camera = new THREE.PerspectiveCamera(75, viewport.width / viewport.height, 0.1, 1000);
-    camera.position.set(0, 8, 15);
-    renderer = new THREE.WebGLRenderer({ 
-        canvas, 
-        antialias: true,
-        alpha: false,
-        powerPreference: "high-performance"
-    });
-    renderer.setSize(viewport.width, viewport.height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // パフォーマンス考慮
-    renderer.shadowMap.enabled = true;
-
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    directionalLight.position.set(10, 20, 10);
-    directionalLight.castShadow = true;
-    scene.add(ambientLight, directionalLight);
-
-    const handleResize = () => {
-        const viewport = getViewportSize();
-        camera.aspect = viewport.width / viewport.height;
-        camera.updateProjectionMatrix();
-        renderer.setSize(viewport.width, viewport.height);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    };
-
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("orientationchange", () => {
-        setTimeout(handleResize, 100); // iOSの向き変更時の遅延対応
-    });
+.key-display {
+    display: inline-block;
+    background: #c0392b;
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 5px;
+    font-weight: bold;
+    margin: 0 5px;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
 }
 
-// ========================================
-// 世界生成(章ごとに異なる3D環境)
-// ========================================
-function createWorld(chapter) {
-    decorations = [];
-    transformableObjects = [];
-
-    if (currentChapter === 1) {
-        createRiverWorld(chapter);
-    } else if (currentChapter === 2) {
-        createCityWorld(chapter);
-    } else if (currentChapter === 3) {
-        createPlanetWorld(chapter);
-    } else if (currentChapter === 4) {
-        createDesertWorld(chapter);
-    } else if (currentChapter === 5) {
-        createPalaceWorld(chapter);
-    } else if (currentChapter === 6) {
-        createOceanWorld(chapter);
-    } else if (currentChapter === 7) {
-        createMountainWorld(chapter);
-    } else if (currentChapter === 8) {
-        createMistyWorld(chapter);
-    } else if (currentChapter === 9) {
-        createHellWorld(chapter);
-    } else if (currentChapter === 10) {
-        createDarkWorld(chapter);
-    } else if (currentChapter === 11) {
-        createGalaxyWorld(chapter);
-    }
+.key-label {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.8em;
+    margin-left: 3px;
 }
 
-// ========================================
-// 第1章: 無常の川
-// ========================================
-function createRiverWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(80, 80, 40, 40);
-    const vertices = groundGeometry.attributes.position.array;
-    for (let i = 0; i < vertices.length; i += 3) {
-        vertices[i + 2] = Math.sin(vertices[i] * 0.1) * 0.3;
-    }
-    groundGeometry.attributes.position.needsUpdate = true;
-    groundGeometry.computeVertexNormals();
-    
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.3,
-        metalness: 0.2
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
-
-    for (let i = 0; i < 20; i++) {
-        const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.4, 3, 8);
-        const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x654321 });
-        const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-
-        const leavesGeometry = new THREE.SphereGeometry(1.5, 8, 8);
-        const leavesMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0x556B2F,
-            transparent: true,
-            opacity: 0.5
-        });
-        const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
-        leaves.position.y = 3;
-
-        const tree = new THREE.Group();
-        tree.add(trunk);
-        tree.add(leaves);
-
-        const x = (Math.random() - 0.5) * 70;
-        const z = (Math.random() - 0.5) * 70;
-        tree.position.set(x, 1.5, z);
-        tree.castShadow = true;
-
-        decorations.push(tree);
-        transformableObjects.push({ obj: leaves, material: leavesMaterial, targetOpacity: 1, targetColor: 0x228B22 });
-        scene.add(tree);
-    }
+.tutorial-content {
+    max-width: 600px;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 30px;
+    border-radius: 15px;
+    margin-bottom: 20px;
 }
 
-// ========================================
-// 第2章: 罪と贖罪の街
-// ========================================
-function createCityWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(80, 80);
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.8 
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
-
-    for (let i = 0; i < 12; i++) {
-        const width = 4 + Math.random() * 3;
-        const height = 5 + Math.random() * 4;
-        const depth = 4 + Math.random() * 3;
-        
-        const buildingGeometry = new THREE.BoxGeometry(width, height, depth);
-        const buildingMaterial = new THREE.MeshStandardMaterial({
-            color: 0x2A1810,
-            roughness: 0.8
-        });
-        const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
-        
-        const angle = (Math.PI * 2 / 12) * i;
-        const radius = 25 + Math.random() * 15;
-        const x = Math.cos(angle) * radius;
-        const z = Math.sin(angle) * radius;
-        building.position.set(x, height / 2, z);
-        building.castShadow = true;
-        building.receiveShadow = true;
-        
-        decorations.push(building);
-        transformableObjects.push({ obj: building, material: buildingMaterial, targetColor: 0x8B7355 });
-        scene.add(building);
-
-        const lampGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
-        const lampMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
-        const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
-        lamp.position.set(x + 3, 1.5, z + 3);
-        
-        const lightGeometry = new THREE.SphereGeometry(0.3, 8, 8);
-        const lightMaterial = new THREE.MeshStandardMaterial({
-            color: 0xFFAA00,
-            emissive: 0xFFAA00,
-            emissiveIntensity: 0
-        });
-        const light = new THREE.Mesh(lightGeometry, lightMaterial);
-        light.position.set(x + 3, 3, z + 3);
-        
-        decorations.push(lamp, light);
-        transformableObjects.push({ obj: light, material: lightMaterial, targetEmissive: 0.8 });
-        scene.add(lamp, light);
-    }
+.tutorial-content p {
+    text-align: left;
+    margin-bottom: 20px;
+    line-height: 1.8;
 }
 
-// ========================================
-// 第3章: 星の王子さまの惑星
-// ========================================
-function createPlanetWorld(chapter) {
-    const planetGeometry = new THREE.SphereGeometry(10, 32, 32);
-    const planetMaterial = new THREE.MeshStandardMaterial({
-        color: 0x4A5D23,
-        roughness: 0.9
-    });
-    ground = new THREE.Mesh(planetGeometry, planetMaterial);
-    ground.position.y = -8;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: planetMaterial, targetColor: 0x6B8E23 });
-
-    stars = [];
-    for (let i = 0; i < 300; i++) {
-        const starSize = 0.05 + Math.random() * 0.15;
-        const starGeometry = new THREE.SphereGeometry(starSize, 8, 8);
-        const starMaterial = new THREE.MeshBasicMaterial({
-            color: 0xFFFFFF,
-            transparent: true,
-            opacity: 0.1
-        });
-        
-        const star = new THREE.Mesh(starGeometry, starMaterial);
-        
-        const radius = 40 + Math.random() * 60;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.random() * Math.PI;
-        
-        star.position.x = radius * Math.sin(phi) * Math.cos(theta);
-        star.position.y = radius * Math.sin(phi) * Math.sin(theta);
-        star.position.z = radius * Math.cos(phi);
-        
-        star.userData.baseOpacity = 0.1;
-        star.userData.targetOpacity = Math.random() * 0.8 + 0.2;
-        star.userData.twinkleSpeed = 0.5 + Math.random() * 1.5;
-        
-        stars.push(star);
-        transformableObjects.push({ obj: star, material: starMaterial, targetOpacity: star.userData.targetOpacity });
-        scene.add(star);
-    }
-
-    const roseGroup = new THREE.Group();
-    const stemGeometry = new THREE.CylinderGeometry(0.05, 0.08, 2, 8);
-    const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x2D5016 });
-    const stem = new THREE.Mesh(stemGeometry, stemMaterial);
-    stem.position.y = 1;
-    roseGroup.add(stem);
-    
-    for (let i = 0; i < 5; i++) {
-        const petalGeometry = new THREE.SphereGeometry(0.3, 8, 8);
-        const petalMaterial = new THREE.MeshStandardMaterial({
-            color: 0x8B0000,
-            emissive: 0xFF3366,
-            emissiveIntensity: 0
-        });
-        const petal = new THREE.Mesh(petalGeometry, petalMaterial);
-        
-        const angle = (Math.PI * 2 / 5) * i;
-        petal.position.x = Math.cos(angle) * 0.25;
-        petal.position.z = Math.sin(angle) * 0.25;
-        petal.position.y = 2;
-        petal.scale.set(1, 0.5, 0.8);
-        
-        transformableObjects.push({ obj: petal, material: petalMaterial, targetEmissive: 0.5, targetColor: 0xFF3366 });
-        roseGroup.add(petal);
-    }
-    
-    roseGroup.position.set(0, 0.5, 0);
-    decorations.push(roseGroup);
-    scene.add(roseGroup);
+.tutorial-content strong {
+    color: #ffd700;
 }
 
-// ========================================
-// 第4章: 異邦人の砂漠
-// ========================================
-function createDesertWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(100, 100, 50, 50);
-    const vertices = groundGeometry.attributes.position.array;
-    for (let i = 0; i < vertices.length; i += 3) {
-        vertices[i + 2] = Math.sin(vertices[i] * 0.1) * Math.cos(vertices[i + 1] * 0.1) * 0.5;
-    }
-    groundGeometry.attributes.position.needsUpdate = true;
-    groundGeometry.computeVertexNormals();
-    
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.95 
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
+#gameScreen {
+    background: #000;
+    padding: 0;
+    z-index: 1;
+    /* 画面見切れ防止 */
+    overflow: hidden;
+    max-width: 100vw;
+    max-height: 100vh;
+}
 
-    const sunGeometry = new THREE.SphereGeometry(5, 32, 32);
-    const sunMaterial = new THREE.MeshBasicMaterial({
-        color: 0xFFFF00,
-        emissive: 0xFFFF00,
-        emissiveIntensity: 1
-    });
-    const sun = new THREE.Mesh(sunGeometry, sunMaterial);
-    sun.position.set(30, 40, -30);
-    decorations.push(sun);
-    scene.add(sun);
+#statusBar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: rgba(0, 0, 0, 0.9);
+    padding: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    z-index: 10;
+    font-size: 1.1rem;
+    border-bottom: 2px solid #c0392b;
+}
 
-    for (let i = 0; i < 5; i++) {
-        const cactusGeometry = new THREE.CylinderGeometry(0.3, 0.4, 2, 8);
-        const cactusMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0x2F4F2F,
-            transparent: true,
-            opacity: 0
-        });
-        const cactus = new THREE.Mesh(cactusGeometry, cactusMaterial);
-        
-        const x = (Math.random() - 0.5) * 60;
-        const z = (Math.random() - 0.5) * 60;
-        cactus.position.set(x, 1, z);
-        
-        decorations.push(cactus);
-        transformableObjects.push({ obj: cactus, material: cactusMaterial, targetOpacity: 1 });
-        scene.add(cactus);
+#stageInfo {
+    font-weight: bold;
+    color: #ffd700;
+}
+
+#alertLevel {
+    font-weight: bold;
+    color: #ff4444;
+}
+
+#timer {
+    font-weight: bold;
+    color: #00ff88;
+}
+
+#weapons {
+    display: flex;
+    gap: 15px;
+}
+
+.weapon-display {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 8px 12px;
+    border-radius: 5px;
+    border: 2px solid #c0392b;
+    font-weight: bold;
+}
+
+#gameCanvas {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #1a1a2e;
+    border: 3px solid #c0392b;
+    box-shadow: 0 0 30px rgba(192, 57, 43, 0.5);
+    /* タッチイベント最適化 */
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    /* 画面見切れ防止 */
+    max-width: calc(100vw - 40px);
+    max-height: calc(100vh - 200px);
+    object-fit: contain;
+}
+
+#controlGuide {
+    position: absolute;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 20px;
+    z-index: 5;
+    background: rgba(0, 0, 0, 0.8);
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 2px solid #c0392b;
+}
+
+.guide-item {
+    font-size: 1rem;
+    font-weight: bold;
+    color: #fff;
+}
+
+#assassinateBtn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 15;
+}
+
+.assassinate-btn {
+    font-size: 2rem;
+    padding: 20px 50px;
+    background: linear-gradient(135deg, #8b0000 0%, #4a0000 100%);
+    box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+#mobileControls {
+    position: absolute;
+    bottom: 20px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    width: 100%;
+    display: none;
+    z-index: 20;
+    padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+    justify-content: space-between;
+    align-items: flex-end;
+    /* 画面見切れ防止 */
+    box-sizing: border-box;
+    max-width: 100vw;
+    /* 殿様に重ならないよう、左右に余裕を持たせる */
+    padding-left: max(20px, env(safe-area-inset-left) + 20px);
+    padding-right: max(20px, env(safe-area-inset-right) + 20px);
+}
+
+#dpad {
+    position: relative;
+    width: 160px;
+    height: 160px;
+    /* 円形コントローラのベース */
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    border: 3px solid rgba(255, 255, 255, 0.5);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+.dpad-btn {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.25);
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    border-radius: 50%;
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.1s ease-out, transform 0.1s ease-out, box-shadow 0.1s ease-out;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    /* ダブルタップ防止 */
+    pointer-events: auto;
+    /* ボタンの打感強化 */
+    will-change: transform, background;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.dpad-btn:active {
+    background: rgba(255, 255, 255, 0.7);
+    transform: scale(0.92);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* 円形コントローラの配置 - 中心から均等に配置 */
+#upBtn { 
+    top: 5px; 
+    left: 50%; 
+    transform: translateX(-50%);
+}
+#downBtn { 
+    bottom: 5px; 
+    left: 50%; 
+    transform: translateX(-50%);
+}
+#leftBtn { 
+    top: 50%; 
+    left: 5px; 
+    transform: translateY(-50%);
+}
+#rightBtn { 
+    top: 50%; 
+    right: 5px; 
+    transform: translateY(-50%);
+}
+
+.dpad-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 60px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+#attackButtons {
+    display: flex;
+    flex-direction: row;
+    gap: 15px;
+    align-items: flex-end;
+    margin-right: 0;
+    /* 右下に寄せる */
+    justify-content: flex-end;
+}
+
+.attack-btn {
+    width: 75px;
+    height: 75px;
+    min-width: 75px;
+    min-height: 75px;
+    background: rgba(192, 57, 43, 0.9);
+    border: 3px solid #fff;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.1s ease-out;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    gap: 2px;
+    /* ダブルタップ防止 */
+    pointer-events: auto;
+    /* ボタンの打感強化 */
+    will-change: transform, background;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.attack-btn:active {
+    background: rgba(192, 57, 43, 1);
+    transform: scale(0.88);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.btn-label {
+    font-size: 1rem;
+    font-weight: bold;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 2px 8px;
+    border-radius: 3px;
+}
+
+.btn-icon {
+    font-size: 1.8rem;
+}
+
+@media (max-width: 480px) {
+    .btn-icon {
+        font-size: 1.5rem;
     }
 }
 
-// ========================================
-// 第5章: 雅の宮廷
-// ========================================
-function createPalaceWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(90, 90);
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.7 
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
-
-    for (let i = 0; i < 15; i++) {
-        const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.4, 4, 8);
-        const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x4A2511 });
-        const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-
-        const leavesGeometry = new THREE.SphereGeometry(2, 8, 8);
-        const leavesMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0x8B6B6B,
-            emissive: 0xFFB7C5,
-            emissiveIntensity: 0,
-            transparent: true,
-            opacity: 0.3
-        });
-        const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
-        leaves.position.y = 4;
-
-        const tree = new THREE.Group();
-        tree.add(trunk);
-        tree.add(leaves);
-
-        const x = (Math.random() - 0.5) * 80;
-        const z = (Math.random() - 0.5) * 80;
-        tree.position.set(x, 2, z);
-        
-        decorations.push(tree);
-        transformableObjects.push({ 
-            obj: leaves, 
-            material: leavesMaterial, 
-            targetOpacity: 1, 
-            targetEmissive: 0.3,
-            targetColor: 0xFFB7C5
-        });
-        scene.add(tree);
-    }
-
-    const moonGeometry = new THREE.SphereGeometry(4, 32, 32);
-    const moonMaterial = new THREE.MeshBasicMaterial({
-        color: 0x666666,
-        emissive: 0xF0E68C,
-        emissiveIntensity: 0
-    });
-    const moon = new THREE.Mesh(moonGeometry, moonMaterial);
-    moon.position.set(-20, 30, -20);
-    decorations.push(moon);
-    transformableObjects.push({ obj: moon, material: moonMaterial, targetEmissive: 0.5 });
-    scene.add(moon);
+.btn-name {
+    font-size: 0.8rem;
 }
 
-// ========================================
-// 第6章: 海の日記
-// ========================================
-function createOceanWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(120, 120, 60, 60);
-    const vertices = groundGeometry.attributes.position.array;
-    for (let i = 0; i < vertices.length; i += 3) {
-        vertices[i + 2] = Math.sin(vertices[i] * 0.05) * Math.cos(vertices[i + 1] * 0.05) * 0.5;
+@media (max-width: 768px) {
+    h1 { font-size: 1.8rem; }
+    h2 { font-size: 1.5rem; }
+    p { font-size: 1rem; }
+    
+    .btn {
+        padding: 12px 30px;
+        font-size: 1.1rem;
+        min-height: 44px; /* iOS推奨タッチターゲットサイズ */
     }
-    groundGeometry.attributes.position.needsUpdate = true;
-    groundGeometry.computeVertexNormals();
-    
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.1,
-        metalness: 0.5
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
 
-    for (let i = 0; i < 4; i++) {
-        const boatGroup = new THREE.Group();
-        
-        const hullGeometry = new THREE.BoxGeometry(4, 1, 2);
-        const hullMaterial = new THREE.MeshStandardMaterial({ color: 0x654321 });
-        const hull = new THREE.Mesh(hullGeometry, hullMaterial);
-        hull.position.y = 0.5;
-        boatGroup.add(hull);
-        
-        const mastGeometry = new THREE.CylinderGeometry(0.1, 0.1, 3, 8);
-        const mastMaterial = new THREE.MeshStandardMaterial({ color: 0x4A3C2A });
-        const mast = new THREE.Mesh(mastGeometry, mastMaterial);
-        mast.position.y = 2.5;
-        boatGroup.add(mast);
-        
-        const sailGeometry = new THREE.PlaneGeometry(2, 2);
-        const sailMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0xCCCCCC,
-            side: THREE.DoubleSide,
-            transparent: true,
-            opacity: 0.5
-        });
-        const sail = new THREE.Mesh(sailGeometry, sailMaterial);
-        sail.position.set(1, 2.5, 0);
-        boatGroup.add(sail);
-        
-        const angle = (Math.PI * 2 / 4) * i;
-        const radius = 30;
-        const x = Math.cos(angle) * radius;
-        const z = Math.sin(angle) * radius;
-        boatGroup.position.set(x, 0.5, z);
-        
-        boatGroup.userData.angle = angle;
-        
-        decorations.push(boatGroup);
-        transformableObjects.push({ obj: sail, material: sailMaterial, targetOpacity: 1, targetColor: 0xFFFFFF });
-        scene.add(boatGroup);
+    #statusBar {
+        font-size: 0.9rem;
+        padding: 10px;
+        padding-top: max(10px, env(safe-area-inset-top));
+    }
+
+    #weapons {
+        gap: 8px;
+    }
+
+    .weapon-display {
+        padding: 5px 8px;
+        font-size: 0.85rem;
+    }
+
+    #mobileControls {
+        display: flex;
+    }
+
+    #controlGuide {
+        display: none;
+    }
+
+    .tutorial-content {
+        padding: 20px;
+        font-size: 0.95rem;
+    }
+
+    .assassinate-btn {
+        font-size: 1.5rem;
+        padding: 15px 35px;
+        min-height: 44px;
+    }
+
+    #gameCanvas {
+        max-width: calc(100vw - 20px);
+        max-height: calc(100vh - 180px);
     }
 }
 
-// ========================================
-// 第7章: 奥の細道
-// ========================================
-function createMountainWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(90, 90, 45, 45);
-    const vertices = groundGeometry.attributes.position.array;
-    for (let i = 0; i < vertices.length; i += 3) {
-        vertices[i + 2] = Math.random() * 2.5;
-    }
-    groundGeometry.attributes.position.needsUpdate = true;
-    groundGeometry.computeVertexNormals();
-    
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.9 
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
+@media (max-width: 480px) {
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.3rem; }
 
-    for (let i = 0; i < 18; i++) {
-        const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.5, 5, 8);
-        const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x5D4037 });
-        const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-
-        const leavesGeometry = new THREE.ConeGeometry(2, 4, 8);
-        const leavesMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0x0D2010,
-            transparent: true,
-            opacity: 0.5
-        });
-        const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
-        leaves.position.y = 5;
-
-        const tree = new THREE.Group();
-        tree.add(trunk);
-        tree.add(leaves);
-
-        const x = (Math.random() - 0.5) * 80;
-        const z = (Math.random() - 0.5) * 80;
-        tree.position.set(x, 2.5, z);
-        tree.castShadow = true;
-
-        decorations.push(tree);
-        transformableObjects.push({ obj: leaves, material: leavesMaterial, targetOpacity: 1, targetColor: 0x1B5E20 });
-        scene.add(tree);
-    }
-}
-
-// ========================================
-// 第8章: 草枕の山
-// ========================================
-function createMistyWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(80, 80, 40, 40);
-    const vertices = groundGeometry.attributes.position.array;
-    for (let i = 0; i < vertices.length; i += 3) {
-        vertices[i + 2] = Math.sin(vertices[i] * 0.2) * 1.5;
-    }
-    groundGeometry.attributes.position.needsUpdate = true;
-    groundGeometry.computeVertexNormals();
-    
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.8 
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
-
-    const innGeometry = new THREE.BoxGeometry(6, 3, 4);
-    const innMaterial = new THREE.MeshStandardMaterial({ color: 0x5A4A3A });
-    const inn = new THREE.Mesh(innGeometry, innMaterial);
-    inn.position.set(0, 1.5, -20);
-    inn.castShadow = true;
-    inn.receiveShadow = true;
-    decorations.push(inn);
-    transformableObjects.push({ obj: inn, material: innMaterial, targetColor: 0x8B7355 });
-    scene.add(inn);
-    
-    const roofGeometry = new THREE.ConeGeometry(4, 2, 4);
-    const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x2A2A2A });
-    const roof = new THREE.Mesh(roofGeometry, roofMaterial);
-    roof.position.set(0, 4, -20);
-    roof.rotation.y = Math.PI / 4;
-    decorations.push(roof);
-    scene.add(roof);
-}
-
-// ========================================
-// 第9章: 蜘蛛の糸(地獄)
-// ========================================
-function createHellWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(80, 80);
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.9,
-        emissive: 0x8B0000,
-        emissiveIntensity: 0
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor, targetEmissive: 0.2 });
-
-    const threadGeometry = new THREE.CylinderGeometry(0.02, 0.02, 40, 8);
-    const threadMaterial = new THREE.MeshStandardMaterial({ 
-        color: 0x666666,
-        emissive: 0xC0C0C0,
-        emissiveIntensity: 0,
-        transparent: true,
-        opacity: 0.3
-    });
-    const thread = new THREE.Mesh(threadGeometry, threadMaterial);
-    thread.position.set(0, 20, 0);
-    decorations.push(thread);
-    transformableObjects.push({ obj: thread, material: threadMaterial, targetOpacity: 0.7, targetEmissive: 0.5 });
-    scene.add(thread);
-    
-    const lotusGeometry = new THREE.SphereGeometry(3, 16, 16);
-    const lotusMaterial = new THREE.MeshStandardMaterial({ 
-        color: 0x660033,
-        emissive: 0xFF69B4,
-        emissiveIntensity: 0
-    });
-    const lotus = new THREE.Mesh(lotusGeometry, lotusMaterial);
-    lotus.position.set(0, 40, 0);
-    decorations.push(lotus);
-    transformableObjects.push({ obj: lotus, material: lotusMaterial, targetEmissive: 0.4 });
-    scene.add(lotus);
-}
-
-// ========================================
-// 第10章: 人間失格の闇
-// ========================================
-function createDarkWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(80, 80);
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.95 
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor });
-
-    for (let i = 0; i < 8; i++) {
-        const width = 2 + Math.random() * 2;
-        const height = 2 + Math.random() * 2;
-        const depth = 2 + Math.random() * 2;
-        
-        const ruinGeometry = new THREE.BoxGeometry(width, height, depth);
-        const ruinMaterial = new THREE.MeshStandardMaterial({
-            color: 0x2A2A2A,
-            roughness: 0.9
-        });
-        const ruin = new THREE.Mesh(ruinGeometry, ruinMaterial);
-        
-        const x = (Math.random() - 0.5) * 60;
-        const z = (Math.random() - 0.5) * 60;
-        ruin.position.set(x, height / 2, z);
-        ruin.rotation.y = Math.random() * Math.PI;
-        ruin.castShadow = true;
-        
-        decorations.push(ruin);
-        transformableObjects.push({ obj: ruin, material: ruinMaterial, targetColor: 0x5A5A5A });
-        scene.add(ruin);
+    #statusBar {
+        flex-direction: column;
+        gap: 5px;
+        align-items: flex-start;
+        padding-top: max(10px, env(safe-area-inset-top));
     }
 
-    const lightGeometry = new THREE.SphereGeometry(1, 16, 16);
-    const lightMaterial = new THREE.MeshBasicMaterial({
-        color: 0x333333,
-        emissive: 0xFFFFFF,
-        emissiveIntensity: 0
-    });
-    const light = new THREE.Mesh(lightGeometry, lightMaterial);
-    light.position.set(0, 15, 0);
-    decorations.push(light);
-    transformableObjects.push({ obj: light, material: lightMaterial, targetEmissive: 0.6 });
-    scene.add(light);
-}
-
-// ========================================
-// 第11章: 銀河鉄道の夜
-// ========================================
-function createGalaxyWorld(chapter) {
-    const groundGeometry = new THREE.PlaneGeometry(100, 100);
-    const groundMaterial = new THREE.MeshStandardMaterial({ 
-        color: chapter.bgColor,
-        roughness: 0.3,
-        metalness: 0.5,
-        emissive: 0x191970,
-        emissiveIntensity: 0
-    });
-    ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-    
-    transformableObjects.push({ obj: ground, material: groundMaterial, targetColor: chapter.finalColor, targetEmissive: 0.3 });
-
-    stars = [];
-    for (let i = 0; i < 400; i++) {
-        const starSize = 0.05 + Math.random() * 0.2;
-        const starGeometry = new THREE.SphereGeometry(starSize, 8, 8);
-        const starMaterial = new THREE.MeshBasicMaterial({
-            color: 0xFFFFFF,
-            transparent: true,
-            opacity: 0.1
-        });
-        
-        const star = new THREE.Mesh(starGeometry, starMaterial);
-        
-        const radius = 30 + Math.random() * 70;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.random() * Math.PI;
-        
-        star.position.x = radius * Math.sin(phi) * Math.cos(theta);
-        star.position.y = radius * Math.sin(phi) * Math.sin(theta);
-        star.position.z = radius * Math.cos(phi);
-        
-        star.userData.baseOpacity = 0.1;
-        star.userData.targetOpacity = Math.random() * 0.8 + 0.2;
-        star.userData.twinkleSpeed = 0.3 + Math.random() * 1.2;
-        
-        stars.push(star);
-        transformableObjects.push({ obj: star, material: starMaterial, targetOpacity: star.userData.targetOpacity });
-        scene.add(star);
+    #weapons {
+        flex-wrap: wrap;
     }
 
-    const trainGroup = new THREE.Group();
-    const bodyGeometry = new THREE.BoxGeometry(3, 2, 8);
-    const bodyMaterial = new THREE.MeshStandardMaterial({ 
-        color: 0x1A3A5A,
-        metalness: 0.5
-    });
-    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-    body.position.y = 1;
-    trainGroup.add(body);
-    
-    const roofGeometry = new THREE.BoxGeometry(3.2, 0.3, 8.2);
-    const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x0F2F4F });
-    const roof = new THREE.Mesh(roofGeometry, roofMaterial);
-    roof.position.y = 2.15;
-    trainGroup.add(roof);
-    
-    for (let i = 0; i < 4; i++) {
-        const wheelGeometry = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 16);
-        const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x1C1C1C });
-        const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
-        wheel.rotation.z = Math.PI / 2;
-        
-        const x = i < 2 ? -1.6 : 1.6;
-        const z = i % 2 === 0 ? -2.5 : 2.5;
-        wheel.position.set(x, 0.3, z);
-        trainGroup.add(wheel);
-    }
-    
-    trainGroup.position.set(15, 0, 0);
-    decorations.push(trainGroup);
-    transformableObjects.push({ obj: body, material: bodyMaterial, targetColor: 0x4169E1 });
-    scene.add(trainGroup);
-}
-
-// ========================================
-// プレイヤー生成(円柱型キャラクター)
-// ========================================
-function createPlayer() {
-    player = new THREE.Group();
-
-    const legGeometry = new THREE.CylinderGeometry(0.15, 0.15, 0.4, 8);
-    const legMaterial = new THREE.MeshStandardMaterial({ 
-        color: 0xFFFFFF,
-        emissive: 0xFFFFFF,
-        emissiveIntensity: 0.5
-    });
-    const legLeft = new THREE.Mesh(legGeometry, legMaterial);
-    legLeft.position.set(-0.15, 0.2, 0);
-    const legRight = new THREE.Mesh(legGeometry, legMaterial.clone());
-    legRight.position.set(0.15, 0.2, 0);
-
-    const bodyGeometry = new THREE.CylinderGeometry(0.3, 0.3, 0.8, 8);
-    const bodyMaterial = new THREE.MeshStandardMaterial({ 
-        color: 0xFFFFFF,
-        emissive: 0xFFFFFF,
-        emissiveIntensity: 0.5
-    });
-    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-    body.position.y = 0.8;
-
-    const headGeometry = new THREE.SphereGeometry(0.35, 16, 16);
-    const headMaterial = new THREE.MeshStandardMaterial({ 
-        color: 0xFFFFFF,
-        emissive: 0xFFFFFF,
-        emissiveIntensity: 0.5
-    });
-    const head = new THREE.Mesh(headGeometry, headMaterial);
-    head.position.y = 1.5;
-
-    player.add(legLeft);
-    player.add(legRight);
-    player.add(body);
-    player.add(head);
-
-    player.position.set(0, 0, 0);
-    player.castShadow = true;
-    
-    const playerLight = new THREE.PointLight(0xFFFFFF, 1, 10);
-    playerLight.position.set(0, 2, 0);
-    player.add(playerLight);
-
-    scene.add(player);
-
-    camera.position.set(0, 8, 15);
-    camera.lookAt(player.position);
-}
-
-// ========================================
-// 記憶の断片生成(広範囲に分散配置)
-// ========================================
-function createMemoryFragments(chapter) {
-    const count = chapter.poems.length;
-    let positions = [];
-
-    if (count === 5) {
-        positions = [
-            [20, 1.5, 25],
-            [-25, 1.5, 15],
-            [30, 1.5, -10],
-            [-20, 1.5, -25],
-            [0, 1.5, -35]
-        ];
-    } else if (count === 6) {
-        positions = [
-            [18, 1.5, 22],
-            [-22, 1.5, 18],
-            [28, 1.5, 0],
-            [-28, 1.5, -5],
-            [15, 1.5, -25],
-            [-18, 1.5, -28]
-        ];
-    } else if (count === 7) {
-        positions = [
-            [25, 1.5, 20],
-            [-20, 1.5, 25],
-            [30, 1.5, 5],
-            [-30, 1.5, 0],
-            [20, 1.5, -20],
-            [-25, 1.5, -20],
-            [0, 1.5, -35]
-        ];
-    } else {
-        positions = [
-            [25, 1.5, 25],
-            [-25, 1.5, 25],
-            [30, 1.5, 10],
-            [-30, 1.5, 10],
-            [30, 1.5, -10],
-            [-30, 1.5, -10],
-            [25, 1.5, -25],
-            [-25, 1.5, -25]
-        ];
+    #dpad {
+        width: 140px;
+        height: 140px;
     }
 
-    memoryFragments = [];
-
-    positions.forEach((pos, index) => {
-        const fragmentGeometry = new THREE.OctahedronGeometry(0.8);
-        const fragmentMaterial = new THREE.MeshStandardMaterial({
-            color: 0xFFD700,
-            emissive: 0xFFD700,
-            emissiveIntensity: 0.6,
-            metalness: 0.5
-        });
-        const fragment = new THREE.Mesh(fragmentGeometry, fragmentMaterial);
-        fragment.position.set(pos[0], pos[1], pos[2]);
-        fragment.userData.index = index;
-        fragment.userData.collected = false;
-        fragment.castShadow = true;
-        memoryFragments.push(fragment);
-        scene.add(fragment);
-    });
-}
-
-// ========================================
-// ダブルタッチ防止ヘルパー
-// ========================================
-function preventDoubleTouch(callback) {
-    const now = Date.now();
-    if (isProcessingTouch || (now - lastTouchTime < touchCooldown)) {
-        return false;
-    }
-    isProcessingTouch = true;
-    lastTouchTime = now;
-    
-    const result = callback();
-    
-    setTimeout(() => {
-        isProcessingTouch = false;
-    }, touchCooldown);
-    
-    return result;
-}
-
-// ========================================
-// 操作設定
-// ========================================
-function setupControls() {
-    // キーボード操作
-    window.addEventListener("keydown", (e) => {
-        keys[e.key] = true;
-    });
-
-    window.addEventListener("keyup", (e) => {
-        keys[e.key] = false;
-    });
-
-    // ジョイスティック設定
-    setupJoystick();
-    
-    // 方向キーパッド設定
-    setupDpad();
-    
-    // キャンバスのタッチ操作（コントローラ以外の領域）
-    const canvas = document.getElementById("game-canvas");
-    
-    canvas.addEventListener("touchstart", (e) => {
-        // コントローラの領域でない場合のみ処理
-        const target = e.target;
-        if (target.closest('.virtual-controller')) {
-            return;
-        }
-        
-        preventDoubleTouch(() => {
-            touchStartX = e.touches[0].clientX;
-            touchStartY = e.touches[0].clientY;
-        });
-    }, { passive: true });
-
-    canvas.addEventListener("touchmove", (e) => {
-        if (e.target.closest('.virtual-controller')) {
-            return;
-        }
-        
-        e.preventDefault();
-        const touchX = e.touches[0].clientX;
-        const touchY = e.touches[0].clientY;
-
-        const deltaX = touchX - touchStartX;
-        const deltaY = touchY - touchStartY;
-
-        moveX = deltaX * 0.01;
-        moveZ = deltaY * 0.01;
-
-        touchStartX = touchX;
-        touchStartY = touchY;
-    }, { passive: false });
-
-    canvas.addEventListener("touchend", () => {
-        if (!joystickActive) {
-            moveX = 0;
-            moveZ = 0;
-        }
-    }, { passive: true });
-}
-
-// ========================================
-// ジョイスティック設定
-// ========================================
-function setupJoystick() {
-    const joystickContainer = document.querySelector('.joystick-container');
-    const joystickStick = document.getElementById('joystick-stick');
-    
-    if (!joystickContainer || !joystickStick) return;
-    
-    const containerRect = joystickContainer.getBoundingClientRect();
-    const centerX = containerRect.left + containerRect.width / 2;
-    const centerY = containerRect.top + containerRect.height / 2;
-    const maxDistance = containerRect.width / 2 - 25;
-    
-    let isDragging = false;
-    
-    const handleStart = (clientX, clientY) => {
-        preventDoubleTouch(() => {
-            isDragging = true;
-            joystickActive = true;
-            joystickStick.classList.add('active');
-            updateJoystick(clientX, clientY);
-        });
-    };
-    
-    const handleMove = (clientX, clientY) => {
-        if (isDragging) {
-            updateJoystick(clientX, clientY);
-        }
-    };
-    
-    const handleEnd = () => {
-        if (isDragging) {
-            isDragging = false;
-            joystickActive = false;
-            joystickStick.classList.remove('active');
-            joystickX = 0;
-            joystickZ = 0;
-            joystickStick.style.transform = 'translate(-50%, -50%)';
-        }
-    };
-    
-    const updateJoystick = (clientX, clientY) => {
-        const deltaX = clientX - centerX;
-        const deltaY = clientY - centerY;
-        const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-        
-        if (distance > maxDistance) {
-            const angle = Math.atan2(deltaY, deltaX);
-            joystickX = Math.cos(angle) * maxDistance;
-            joystickZ = Math.sin(angle) * maxDistance;
-        } else {
-            joystickX = deltaX;
-            joystickZ = deltaY;
-        }
-        
-        const normalizedX = joystickX / maxDistance;
-        const normalizedZ = joystickZ / maxDistance;
-        
-        joystickX = normalizedX;
-        joystickZ = normalizedZ;
-        
-        joystickStick.style.transform = `translate(calc(-50% + ${joystickX * maxDistance}px), calc(-50% + ${joystickZ * maxDistance}px))`;
-    };
-    
-    // タッチイベント
-    joystickContainer.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        const touch = e.touches[0];
-        handleStart(touch.clientX, touch.clientY);
-    }, { passive: false });
-    
-    joystickContainer.addEventListener('touchmove', (e) => {
-        e.preventDefault();
-        if (isDragging && e.touches[0]) {
-            handleMove(e.touches[0].clientX, e.touches[0].clientY);
-        }
-    }, { passive: false });
-    
-    joystickContainer.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        handleEnd();
-    }, { passive: false });
-    
-    joystickContainer.addEventListener('touchcancel', (e) => {
-        e.preventDefault();
-        handleEnd();
-    }, { passive: false });
-    
-    // マウスイベント（デバッグ用）
-    joystickContainer.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        handleStart(e.clientX, e.clientY);
-        
-        const handleMouseMove = (e) => {
-            handleMove(e.clientX, e.clientY);
-        };
-        
-        const handleMouseUp = () => {
-            handleEnd();
-            document.removeEventListener('mousemove', handleMouseMove);
-            document.removeEventListener('mouseup', handleMouseUp);
-        };
-        
-        document.addEventListener('mousemove', handleMouseMove);
-        document.addEventListener('mouseup', handleMouseUp);
-    });
-}
-
-// ========================================
-// 方向キーパッド設定
-// ========================================
-function setupDpad() {
-    const dpadButtons = document.querySelectorAll('.dpad-btn[data-direction]');
-    
-    dpadButtons.forEach(btn => {
-        const direction = btn.getAttribute('data-direction');
-        
-        const handleStart = () => {
-            preventDoubleTouch(() => {
-                dpadActive[direction] = true;
-                btn.style.transform = 'scale(0.9)';
-            });
-        };
-        
-        const handleEnd = () => {
-            dpadActive[direction] = false;
-            btn.style.transform = 'scale(1)';
-        };
-        
-        // タッチイベント
-        btn.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            handleStart();
-        }, { passive: false });
-        
-        btn.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            handleEnd();
-        }, { passive: false });
-        
-        btn.addEventListener('touchcancel', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            handleEnd();
-        }, { passive: false });
-        
-        // マウスイベント
-        btn.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            handleStart();
-            
-            const handleMouseUp = () => {
-                handleEnd();
-                document.removeEventListener('mouseup', handleMouseUp);
-            };
-            
-            document.addEventListener('mouseup', handleMouseUp);
-        });
-    });
-}
-
-// ========================================
-// プレイヤー移動更新
-// ========================================
-function updatePlayer() {
-    const speed = 0.2;
-    let deltaX = 0;
-    let deltaZ = 0;
-
-    // キーボード操作
-    if (keys["ArrowUp"] || keys["w"]) deltaZ -= speed;
-    if (keys["ArrowDown"] || keys["s"]) deltaZ += speed;
-    if (keys["ArrowLeft"] || keys["a"]) deltaX -= speed;
-    if (keys["ArrowRight"] || keys["d"]) deltaX += speed;
-
-    // ジョイスティック操作
-    if (joystickActive) {
-        deltaX += joystickX * speed * 1.5;
-        deltaZ += joystickZ * speed * 1.5;
+    .dpad-btn {
+        width: 55px; /* 人が押しやすい大きさに調整 */
+        height: 55px;
+        font-size: 1.3rem;
     }
 
-    // 方向キーパッド操作
-    if (dpadActive.up) deltaZ -= speed;
-    if (dpadActive.down) deltaZ += speed;
-    if (dpadActive.left) deltaX -= speed;
-    if (dpadActive.right) deltaX += speed;
-
-    // 従来のスワイプ操作（コントローラが非アクティブな場合のみ）
-    if (!joystickActive && !Object.values(dpadActive).some(v => v)) {
-        player.position.x += moveX;
-        player.position.z += moveZ;
+    /* 円形コントローラの配置調整 */
+    #upBtn { 
+        top: 3px; 
+        left: 50%; 
+        transform: translateX(-50%);
+    }
+    #downBtn { 
+        bottom: 3px; 
+        left: 50%; 
+        transform: translateX(-50%);
+    }
+    #leftBtn { 
+        top: 50%; 
+        left: 3px; 
+        transform: translateY(-50%);
+    }
+    #rightBtn { 
+        top: 50%; 
+        right: 3px; 
+        transform: translateY(-50%);
     }
 
-    // 移動を適用
-    player.position.x += deltaX;
-    player.position.z += deltaZ;
-
-    // 境界チェック
-    player.position.x = Math.max(-45, Math.min(45, player.position.x));
-    player.position.z = Math.max(-45, Math.min(45, player.position.z));
-
-    // カメラ更新
-    camera.position.x = player.position.x;
-    camera.position.z = player.position.z + 15;
-    camera.lookAt(player.position);
-}
-
-// ========================================
-// 記憶の断片収集判定 & 世界変容
-// ========================================
-function checkMemoryCollection(chapter) {
-    memoryFragments.forEach((fragment) => {
-        if (fragment.userData.collected) return;
-
-        const distance = player.position.distanceTo(fragment.position);
-        if (distance < 3) {
-            fragment.userData.collected = true;
-            scene.remove(fragment);
-            collectedMemories++;
-
-            playSoundEffect();
-
-            document.getElementById("memory-count").textContent = collectedMemories;
-
-            if (collectedMemories <= chapter.poems.length) {
-                showPoem(chapter.poems[collectedMemories - 1]);
-            }
-
-            const progress = collectedMemories / chapter.poems.length;
-            timeFlow = Math.floor(progress * 100);
-            document.getElementById("time-flow").textContent = timeFlow;
-
-            transformWorld(progress);
-
-            if (collectedMemories >= chapter.poems.length) {
-                setTimeout(() => {
-                    updateLiteratureInfo(chapter.work, chapter.author, chapter.poems);
-                    document.getElementById("chapter-complete").style.display = "flex";
-                }, 2000);
-            }
-        }
-    });
-}
-
-// ========================================
-// 世界変容処理
-// ========================================
-function transformWorld(progress) {
-    transformableObjects.forEach((item) => {
-        const material = item.material;
-        
-        if (item.targetColor !== undefined) {
-            const currentColor = new THREE.Color(material.color);
-            const targetColor = new THREE.Color(item.targetColor);
-            material.color.lerp(targetColor, progress * 0.3);
-        }
-        
-        if (item.targetOpacity !== undefined) {
-            material.opacity = THREE.MathUtils.lerp(
-                material.opacity,
-                item.targetOpacity,
-                progress * 0.2
-            );
-        }
-        
-        if (item.targetEmissive !== undefined) {
-            material.emissiveIntensity = THREE.MathUtils.lerp(
-                material.emissiveIntensity,
-                item.targetEmissive,
-                progress * 0.2
-            );
-        }
-    });
-}
-
-// ========================================
-// 効果音再生
-// ========================================
-function playSoundEffect() {
-    const note = new Tone.Synth({
-        oscillator: { type: 'sine' },
-        envelope: {
-            attack: 0.01,
-            decay: 0.2,
-            sustain: 0,
-            release: 0.3
-        }
-    }).toDestination();
-    
-    note.volume.value = -10;
-    note.triggerAttackRelease('C5', '8n');
-}
-
-// ========================================
-// アニメーションループ
-// ========================================
-function animate(chapter) {
-    if (animationId) {
-        cancelAnimationFrame(animationId);
+    .dpad-center {
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 55px;
+        height: 55px;
     }
 
-    animationId = requestAnimationFrame(() => animate(chapter));
-
-    updatePlayer();
-    checkMemoryCollection(chapter);
-
-    memoryFragments.forEach((fragment) => {
-        if (!fragment.userData.collected) {
-            fragment.rotation.y += 0.03;
-            fragment.rotation.x += 0.02;
-            fragment.position.y = 1.5 + Math.sin(Date.now() * 0.003 + fragment.userData.index) * 0.4;
-        }
-    });
-
-    if (stars.length > 0) {
-        stars.forEach((star) => {
-            const time = Date.now() * 0.001;
-            const baseOpacity = star.userData.baseOpacity || 0.1;
-            star.material.opacity = baseOpacity + 
-                Math.sin(time * star.userData.twinkleSpeed) * 0.2;
-        });
+    #attackButtons {
+        gap: 12px;
     }
 
-    decorations.forEach((obj) => {
-        if (obj.userData.angle !== undefined) {
-            obj.position.y = 0.5 + Math.sin(Date.now() * 0.001 + obj.userData.angle) * 0.2;
-            obj.rotation.z = Math.sin(Date.now() * 0.001 + obj.userData.angle) * 0.05;
-        }
-    });
-
-    renderer.render(scene, camera);
-}
-
-// ========================================
-// 詩句表示
-// ========================================
-function showPoem(text) {
-    const poemDisplay = document.getElementById("poem-display");
-    poemDisplay.textContent = text;
-    poemDisplay.style.animation = "none";
-    
-    setTimeout(() => {
-        poemDisplay.style.animation = "poemFade 3s ease-in-out";
-    }, 10);
-}
-
-// ========================================
-// メッセージ表示
-// ========================================
-function showMessage(text) {
-    document.getElementById("message-text").textContent = text;
-    document.getElementById("message-box").style.display = "block";
-}
-
-// ========================================
-// 文学情報更新
-// ========================================
-function updateLiteratureInfo(work, author, poems) {
-    document.getElementById("lit-title").textContent = `『${work}』`;
-    document.getElementById("lit-author").textContent = author;
-
-    const quotesList = document.getElementById("quotes-list");
-    quotesList.innerHTML = "";
-    poems.forEach(poem => {
-        const li = document.createElement("li");
-        li.textContent = poem;
-        quotesList.appendChild(li);
-    });
-}
-
-// ========================================
-// シーンリセット
-// ========================================
-function resetScene() {
-    if (!scene) {
-        initThreeJS();
+    .attack-btn {
+        width: 70px;
+        height: 70px;
+        min-width: 70px;
+        min-height: 70px;
     }
 
-    if (animationId) {
-        cancelAnimationFrame(animationId);
-    }
-
-    while (scene.children.length > 0) {
-        scene.remove(scene.children[0]);
-    }
-
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    directionalLight.position.set(10, 20, 10);
-    directionalLight.castShadow = true;
-    scene.add(ambientLight, directionalLight);
-
-    memoryFragments = [];
-    collectedMemories = 0;
-    timeFlow = 0;
-    moveX = 0;
-    moveZ = 0;
-    
-    stars = [];
-    decorations = [];
-    transformableObjects = [];
-    
-    // コントローラ状態リセット
-    joystickActive = false;
-    joystickX = 0;
-    joystickZ = 0;
-    dpadActive = { up: false, down: false, left: false, right: false };
-    
-    // ジョイスティックを中央に戻す
-    const joystickStick = document.getElementById('joystick-stick');
-    if (joystickStick) {
-        joystickStick.style.transform = 'translate(-50%, -50%)';
-        joystickStick.classList.remove('active');
+    #gameCanvas {
+        max-width: calc(100vw - 10px);
+        max-height: calc(100vh - 200px);
     }
 }
